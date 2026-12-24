@@ -15,6 +15,8 @@
       --border: var(--orca-border, #2a3142);
       --accent: #3b82f6;
       --accent-fg: #ffffff;
+      --primary: var(--orca-primary, #111827);
+      --primary-fg: var(--orca-primary-foreground, #ffffff);
       --ok: #22c55e;
       --warn: #f59e0b;
     }
@@ -25,6 +27,8 @@
       --muted: var(--orca-muted, #f1f5f9);
       --muted-fg: var(--orca-muted-foreground, #64748b);
       --border: var(--orca-border, #e2e8f0);
+      --primary: var(--orca-primary, #111827);
+      --primary-fg: var(--orca-primary-foreground, #ffffff);
     }
     html, body {
       width: 100%;
@@ -159,34 +163,47 @@
       padding: 18px 10px;
     }
     .empty h3 { color: var(--fg); font-size: 14px; margin-bottom: 6px; }
-    .msg { display: flex; flex-direction: column; max-width: 92%; }
-    .msg.user { align-self: flex-end; }
-    .msg.assistant { align-self: flex-start; max-width: 100%; }
+    .msg { display: flex; flex-direction: column; gap: 4px; max-width: 100%; flex-shrink: 0; }
+    .msg.user { align-items: flex-end; }
+    .msg.assistant { align-items: flex-start; }
     .bubble {
-      padding: 8px 11px;
-      border-radius: 10px;
+      padding: 9px 12px;
+      border-radius: 12px;
+      font-size: 13px;
+      line-height: 1.58;
+      word-break: break-word;
+      max-width: 92%;
+    }
+    .msg.user .bubble {
+      background: var(--primary);
+      color: var(--primary-fg);
+      border-bottom-right-radius: 4px;
+    }
+    .msg.assistant .bubble {
+      background: var(--muted);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+    .bubble h1, .bubble h2, .bubble h3, .bubble h4 { font-size: 13.5px; font-weight: 700; margin: 8px 0 4px; }
+    .bubble li { margin-bottom: 3px; }
+    .media-list { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+    .media-card { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--card); }
+    .media-card img, .media-card video { max-width: 100%; max-height: 260px; display: block; }
+    .media-meta { display: flex; justify-content: space-between; align-items: center; padding: 7px 10px; font-size: 11px; color: var(--muted-fg); gap: 6px; border-top: 1px solid var(--border); }
+    .msg-foot { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 0 2px; }
+    .mini-btn {
       border: 1px solid var(--border);
       background: var(--card);
-      white-space: pre-wrap;
-      word-break: break-word;
-    }
-    .msg.user .bubble { background: var(--accent); color: var(--accent-fg); border-color: transparent; }
-    .bubble pre {
-      margin: 6px 0;
-      padding: 8px;
+      color: var(--muted-fg);
       border-radius: 6px;
-      background: rgba(0, 0, 0, 0.28);
-      overflow-x: auto;
-      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-      font-size: 12px;
+      padding: 2px 7px;
+      font-size: 11px;
+      font-weight: 600;
     }
-    .bubble code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
-    .media-list { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
-    .media-card { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--muted); padding: 6px; }
-    .media-card img, .media-card video { max-width: 100%; max-height: 260px; border-radius: 6px; display: block; }
-    .media-meta { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; font-size: 11px; color: var(--muted-fg); gap: 6px; }
-    .msg-foot { display: flex; gap: 6px; margin-top: 4px; font-size: 11px; color: var(--muted-fg); }
-    .msg-foot button { padding: 2px 7px; font-size: 11px; }
+    .mini-btn:hover { color: var(--fg); }
+    .thinking { display: inline-flex; align-items: center; gap: 6px; color: var(--muted-fg); }
+    .pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: blink 1s steps(1) infinite; }
     .composer {
       border-top: 1px solid var(--border);
       padding: 8px 10px;
@@ -211,6 +228,29 @@
     textarea:focus { border-color: var(--accent); }
     .composer-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
     .hint { font-size: 11px; color: var(--muted-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bubble p { margin: 0 0 8px; }
+    .bubble p:last-child { margin-bottom: 0; }
+    .bubble ul, .bubble ol { margin: 0 0 8px; padding-left: 18px; }
+    .bubble pre {
+      margin: 6px 0;
+      padding: 8px 10px;
+      overflow: auto;
+      border-radius: 7px;
+      background: rgba(15, 23, 42, 0.06);
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 11.5px;
+    }
+    .bubble code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; background: rgba(15, 23, 42, 0.06); padding: 1px 4px; border-radius: 4px; }
+    .bubble pre code { background: transparent; padding: 0; }
+    .msg.user .bubble pre, .msg.user .bubble code { background: rgba(255, 255, 255, 0.14); color: inherit; }
+    .bubble table { border-collapse: collapse; margin: 6px 0; font-size: 12px; }
+    .bubble th, .bubble td { border: 1px solid var(--border); padding: 3px 6px; }
+    .bubble a { color: #2563eb; text-decoration: underline; }
+    .msg.user .bubble a { color: inherit; }
+    .stream-caret { display: inline-block; width: 7px; height: 1em; margin-left: 2px; vertical-align: text-bottom; background: var(--accent); animation: blink 1s steps(1) infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+    .dispatch-box { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+    .dispatch-box select { flex: 1; min-width: 120px; height: 26px; }
   </style>
 </head>
 <body>
@@ -312,20 +352,102 @@
       activeNotebookId: '',
       messages: [],
       sending: false,
+      draft: false,
       bannerText: '',
+      streamId: '',
+      streamingText: '',
+      dispatchIdx: null,
+      dispatchKind: 'new',
+      dispatchTargets: null,
     };
 
-    function formatBody(raw) {
-      const text = String(raw || '');
-      const parts = text.split(/```([a-z0-9_+-]*)\n?([\s\S]*?)```/gi);
-      let html = '';
-      for (let i = 0; i < parts.length; i += 3) {
-        html += esc(parts[i]);
-        if (i + 2 < parts.length) {
-          html += '<pre><code>' + esc(parts[i + 2].replace(/^\n+|\n+$/g, '')) + '</code></pre>';
+    let syncTimer = null;
+    let syncInFlight = false;
+
+    function messageKey(messages) {
+      return (messages || []).map((m) =>
+        [m.id, m.role, m.content, m.isStreaming ? 1 : 0, (m.media || []).map((x) => x.src).join(',')].join('\u001f')
+      ).join('\u001e');
+    }
+
+    function formatInline(s) {
+      const codes = [];
+      let out = esc(s).replace(/`([^`\n]+)`/g, (_, code) => {
+        codes.push('<code>' + code + '</code>');
+        return '\x00IC' + (codes.length - 1) + '\x00';
+      });
+      out = out
+        .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+        .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/~~([^~\n]+)~~/g, '<del>$1</del>')
+        .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>');
+      return out.replace(/\x00IC(\d+)\x00/g, (_, i) => codes[Number(i)]);
+    }
+
+    function formatBody(raw, isStreaming = false) {
+      let text = String(raw || '').replace(/\r\n?/g, '\n');
+      if (isStreaming && ((text.match(/^```/gm) || []).length % 2 === 1)) text += '\n```';
+      const blocks = [];
+      const masked = text.replace(/```([a-z0-9_+-]*)[ \t]*\n?([\s\S]*?)```/gi, (_, lang, code) => {
+        blocks.push('<pre><code>' + esc(code.replace(/^\n+|\n+$/g, '')) + '</code></pre>');
+        return '\n\x00CB' + (blocks.length - 1) + '\x00\n';
+      });
+      const lines = masked.split('\n');
+      const out = [];
+      let para = [];
+      const flushPara = () => {
+        if (!para.length) return;
+        out.push('<p>' + para.map(formatInline).join('<br>') + '</p>');
+        para = [];
+      };
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        const cb = line.trim().match(/^\x00CB(\d+)\x00$/);
+        if (cb) { flushPara(); out.push(blocks[Number(cb[1])]); continue; }
+        if (!line.trim()) { flushPara(); continue; }
+        const h = line.match(/^(#{1,4})\s+(.+)$/);
+        if (h) { flushPara(); out.push('<h' + h[1].length + '>' + formatInline(h[2]) + '</h' + h[1].length + '>'); continue; }
+        if (/^\s*[-*+]\s+/.test(line)) {
+          flushPara();
+          const items = [];
+          while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) {
+            items.push('<li>' + formatInline(lines[i].replace(/^\s*[-*+]\s+/, '')) + '</li>');
+            i++;
+          }
+          i--;
+          out.push('<ul>' + items.join('') + '</ul>');
+          continue;
         }
+        if (/^\s*\d+\.\s+/.test(line)) {
+          flushPara();
+          const items = [];
+          while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+            items.push('<li>' + formatInline(lines[i].replace(/^\s*\d+\.\s+/, '')) + '</li>');
+            i++;
+          }
+          i--;
+          out.push('<ol>' + items.join('') + '</ol>');
+          continue;
+        }
+        para.push(line);
       }
-      return html;
+      flushPara();
+      return out.join('') + (isStreaming ? '<span class="stream-caret" aria-hidden="true"></span>' : '');
+    }
+
+    let streamRaf = 0;
+    function paintStream() {
+      if (streamRaf) return;
+      streamRaf = requestAnimationFrame(() => {
+        streamRaf = 0;
+        const el = $('streamBody');
+        if (!el) return;
+        el.innerHTML = state.streamingText
+          ? formatBody(state.streamingText, true)
+          : (state.mode === 'agent' ? 'Gemini Agent 正在云端执行任务…' : 'Gemini 正在后台静默生成回复…');
+        const box = $('messages');
+        if (box.scrollHeight - box.scrollTop - box.clientHeight < 80) box.scrollTop = box.scrollHeight;
+      });
     }
 
     function renderMedia(media) {
@@ -337,7 +459,7 @@
           : '<img src="' + esc(item.src) + '" alt="' + esc(item.alt || '生成的图片') + '" loading="lazy" />';
         return '<div class="media-card">' + preview +
           '<div class="media-meta"><span>' + esc(item.alt || (isVideo ? '视频' : '图片')) + '</span>' +
-          '<button type="button" data-save-url="' + esc(item.src) + '" data-save-kind="' + esc(item.kind) + '">保存到 Downloads</button>' +
+          '<button type="button" class="mini-btn" data-save-url="' + esc(item.src) + '" data-save-kind="' + esc(item.kind) + '">保存</button>' +
           '</div></div>';
       }).join('') + '</div>';
     }
@@ -413,7 +535,13 @@
         banner.innerHTML = '';
       }
 
+      renderMessages();
+      $('sendBtn').disabled = state.sending;
+    }
+
+    function renderMessages() {
       const box = $('messages');
+      const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
       if (!state.messages.length && !state.sending) {
         const desc = state.mode === 'agent'
           ? 'Gemini 云端 Agent 模式（/agent）。直接派发多步研究/整理任务，或在手机端让 Orca 调 gemini_agent_ask。'
@@ -428,18 +556,23 @@
           const isAsst = m.role === 'assistant';
           const foot = isAsst
             ? '<div class="msg-foot">' +
-              '<button type="button" data-copy="' + idx + '">复制</button>' +
-              '<button type="button" data-dispatch="' + idx + '">派发给 Orca</button>' +
+              '<button type="button" class="mini-btn" data-copy="' + idx + '">复制</button>' +
+              '<button type="button" class="mini-btn" data-dispatch="' + idx + '">派发给 Orca</button>' +
               '</div>'
             : '';
+          const dispatch = state.dispatchIdx === idx ? dispatchBox() : '';
           return '<div class="msg ' + (isAsst ? 'assistant' : 'user') + '">' +
-            '<div class="bubble">' + formatBody(m.content) + renderMedia(m.media) + '</div>' + foot + '</div>';
+            '<div class="bubble">' + formatBody(m.content) + renderMedia(m.media) + '</div>' + foot + dispatch + '</div>';
         });
         if (state.sending) {
-          rows.push('<div class="msg assistant"><div class="bubble">' + (state.mode === 'agent' ? 'Gemini Agent 正在云端执行任务…' : 'Gemini 正在后台静默生成回复…') + '</div></div>');
+          rows.push('<div class="msg assistant"><div class="bubble" id="streamBody">' +
+            (state.streamingText
+              ? formatBody(state.streamingText, true)
+              : '<span class="thinking"><span class="pulse"></span>' + (state.mode === 'agent' ? 'Agent 正在执行…' : '正在生成…') + '</span>') +
+            '</div></div>');
         }
         box.innerHTML = rows.join('');
-        box.scrollTop = box.scrollHeight;
+        if (stick) box.scrollTop = box.scrollHeight;
 
         box.querySelectorAll('[data-copy]').forEach((btn) => {
           btn.addEventListener('click', () => {
@@ -451,14 +584,20 @@
           });
         });
         box.querySelectorAll('[data-dispatch]').forEach((btn) => {
-          btn.addEventListener('click', async () => {
-            const m = state.messages[Number(btn.dataset.dispatch)];
-            if (!m?.content) return;
-            $('statusHint').textContent = '正在派发给 Orca…';
-            const res = await orcaApi.plugin.request('gemini.dispatch', { text: m.content });
-            $('statusHint').textContent = res?.ok ? '已派发到当前工作区' : (res?.error || '派发失败');
-          });
+          btn.addEventListener('click', () => { void openDispatch(Number(btn.dataset.dispatch)); });
         });
+        const kindSel = $('dispatchKind');
+        if (kindSel) {
+          kindSel.addEventListener('change', () => {
+            state.dispatchKind = kindSel.value;
+            renderMessages();
+          });
+          $('dispatchGo')?.addEventListener('click', () => { void confirmDispatch(); });
+          $('dispatchCancel')?.addEventListener('click', () => {
+            state.dispatchIdx = null;
+            renderMessages();
+          });
+        }
         box.querySelectorAll('[data-save-url]').forEach((btn) => {
           btn.addEventListener('click', async () => {
             $('statusHint').textContent = '正在保存媒体…';
@@ -470,8 +609,6 @@
           });
         });
       }
-
-      $('sendBtn').disabled = state.sending;
     }
 
     async function bootstrap(forceProbe = false) {
@@ -490,6 +627,7 @@
         }
         state.activeSessionId = res?.activeSessionId || '';
         state.messages = Array.isArray(res?.messages) ? res.messages : [];
+        state.draft = false;
         state.bannerText = res?.status?.error || '';
         $('statusHint').textContent = state.connected ? '静默就绪 · 9 工具 MCP' : '等待首次登录';
       } catch (err) {
@@ -502,6 +640,7 @@
     async function switchMode(newMode) {
       state.mode = newMode;
       state.bannerText = '';
+      state.draft = false;
       $('newNbRow').classList.remove('show');
       $('archiveRow').classList.remove('show');
       if (newMode === 'agent') {
@@ -555,6 +694,9 @@
       const text = $('input').value.trim();
       if (!text || state.sending) return;
       state.sending = true;
+      state.draft = false;
+      state.streamId = 's' + Date.now();
+      state.streamingText = '';
       state.bannerText = '';
       state.messages = [...state.messages, { id: 'local-u', role: 'user', content: text }];
       $('input').value = '';
@@ -568,6 +710,7 @@
           newChat: state.mode === 'chat' && !state.activeSessionId,
           text,
           model: $('modelSelect').value || '',
+          streamId: state.streamId,
         });
         if (!res?.ok) {
           state.needsLogin = Boolean(res?.needsLogin);
@@ -589,8 +732,77 @@
         $('statusHint').textContent = '发送异常';
       } finally {
         state.sending = false;
+        state.streamId = '';
+        state.streamingText = '';
         render();
       }
+    }
+
+    function dispatchBox() {
+      const t = state.dispatchTargets;
+      if (!t) return '<div class="dispatch-box">正在读取 Orca 里的 Bot 和 Agent…</div>';
+      const kind = state.dispatchKind || 'new';
+      const opt = (value, label, selected) => '<option value="' + esc(value) + '"' + (selected ? ' selected' : '') + '>' + esc(label) + '</option>';
+      let extra = '';
+      if (kind === 'agent') {
+        extra = t.chats.length
+          ? '<select id="dispatchChat">' + t.chats.map((c) => opt(c.id, c.agent + ' · ' + c.title, false)).join('') + '</select>'
+          : '<span class="hint">没有可发送的 Agent 对话</span>';
+      } else if (kind === 'bot') {
+        extra = t.bots.length
+          ? '<select id="dispatchBot">' + t.bots.map((b) => opt(b.id, b.name + (b.paused ? '（已暂停）' : ''), false)).join('') + '</select>'
+          : '<span class="hint">' + esc(t.botError || '没有 Bot') + '</span>';
+      } else {
+        extra = '<select id="dispatchAgent">' + t.agents.map((name) => opt(name, name, name === 'antigravity')).join('') + '</select>';
+      }
+      return '<div class="dispatch-box">' +
+        '<select id="dispatchKind">' +
+          opt('new', '新开 Agent', kind === 'new') +
+          opt('agent', '现有 Agent', kind === 'agent') +
+          opt('bot', '现有 Bot', kind === 'bot') +
+        '</select>' + extra +
+        '<button id="dispatchGo" class="primary" type="button">发送</button>' +
+        '<button id="dispatchCancel" type="button">取消</button>' +
+      '</div>';
+    }
+
+    async function openDispatch(idx) {
+      const m = state.messages[idx];
+      if (!m?.content) return;
+      if (state.dispatchIdx === idx) {
+        state.dispatchIdx = null;
+        renderMessages();
+        return;
+      }
+      state.dispatchIdx = idx;
+      state.dispatchKind = state.dispatchKind || 'new';
+      state.dispatchTargets = null;
+      renderMessages();
+      try {
+        state.dispatchTargets = await orcaApi.plugin.request('gemini.dispatchTargets');
+      } catch (err) {
+        state.dispatchTargets = { agents: ['antigravity'], chats: [], bots: [], botError: String(err?.message || err) };
+      }
+      if (state.dispatchIdx === idx) renderMessages();
+    }
+
+    async function confirmDispatch() {
+      const m = state.messages[state.dispatchIdx];
+      if (!m?.content) return;
+      const kind = $('dispatchKind')?.value || state.dispatchKind || 'new';
+      const bot = (state.dispatchTargets?.bots || []).find((b) => b.id === $('dispatchBot')?.value);
+      $('statusHint').textContent = '正在派发给 Orca…';
+      const res = await orcaApi.plugin.request('gemini.dispatch', {
+        text: m.content,
+        target: kind,
+        agent: $('dispatchAgent')?.value || 'antigravity',
+        sessionId: $('dispatchChat')?.value || '',
+        botId: bot?.id || $('dispatchBot')?.value || '',
+        serverOn: bot?.serverOn || '',
+      });
+      state.dispatchIdx = null;
+      $('statusHint').textContent = res?.ok ? (res.note || '已派发') : (res?.error || '派发失败');
+      renderMessages();
     }
 
     $('tabChat').addEventListener('click', () => switchMode('chat'));
@@ -625,6 +837,7 @@
     $('newChatBtn').addEventListener('click', () => {
       state.activeSessionId = '';
       state.messages = [];
+      state.draft = true;
       render();
     });
 
@@ -703,14 +916,70 @@
       }
     });
 
-    orcaApi?.plugin?.on?.('gemini.loggedIn', () => void bootstrap(true));
-    orcaApi?.plugin?.on?.('gemini.sessionsUpdated', (payload) => {
-      if (Array.isArray(payload?.sessions)) state.sessions = payload.sessions;
-      if (payload?.activeSessionId) state.activeSessionId = payload.activeSessionId;
-      render();
+    function scheduleSync(delay) {
+      clearTimeout(syncTimer);
+      if (document.hidden || !state.connected) return;
+      syncTimer = setTimeout(() => { void syncNow(); }, delay);
+    }
+
+    async function syncNow() {
+      if (document.hidden || state.sending || state.draft || syncInFlight || !state.connected) {
+        scheduleSync(3500);
+        return;
+      }
+      syncInFlight = true;
+      try {
+        const res = await orcaApi.plugin.request('gemini.peek');
+        if (res?.ok && res.mode === state.mode && !state.sending && !state.draft) {
+          const next = Array.isArray(res.messages) ? res.messages : [];
+          let metaChanged = false;
+          if (state.mode === 'chat' && res.sessionId && res.sessionId !== state.activeSessionId) {
+            state.activeSessionId = res.sessionId;
+            if (!state.sessions.some((s) => s.sessionId === res.sessionId)) {
+              state.sessions = [{ sessionId: res.sessionId, title: '当前对话', active: true }, ...state.sessions];
+            }
+            metaChanged = true;
+          }
+          if (state.mode === 'notebook' && res.notebookId && res.notebookId !== state.activeNotebookId) {
+            state.activeNotebookId = res.notebookId;
+            metaChanged = true;
+          }
+          if (messageKey(next) !== messageKey(state.messages)) {
+            state.messages = next;
+            if (metaChanged) render();
+            else renderMessages();
+          } else if (metaChanged) {
+            render();
+          }
+        }
+      } catch {
+        // 下一轮再读，不把轮询失败写到状态栏
+      } finally {
+        syncInFlight = false;
+        scheduleSync(3500);
+      }
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) clearTimeout(syncTimer);
+      else void syncNow();
     });
 
-    void bootstrap(false);
+    orcaApi?.plugin?.on?.('gemini.loggedIn', () => void bootstrap(true));
+    orcaApi?.plugin?.on?.('gemini.sessionsUpdated', (payload) => {
+      const stream = payload?.stream;
+      if (stream && state.sending && (!stream.streamId || stream.streamId === state.streamId)) {
+        const prev = state.streamingText || '';
+        state.streamingText = typeof stream.text === 'string' ? stream.text : (prev + (stream.delta || ''));
+        if ($('streamBody')) paintStream();
+        else renderMessages();
+      }
+      if (Array.isArray(payload?.sessions)) state.sessions = payload.sessions;
+      if (payload?.activeSessionId) state.activeSessionId = payload.activeSessionId;
+      if (Array.isArray(payload?.sessions) || payload?.activeSessionId) render();
+    });
+
+    void bootstrap(false).then(() => scheduleSync(3500));
   </script>
 </body>
 </html>

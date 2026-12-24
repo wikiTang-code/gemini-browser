@@ -4,6 +4,7 @@ import {
   buildGeminiChatUrl,
   buildGeminiNotebookUrl,
   classifyGeminiPage,
+  pageViewFromUrl,
   parseGeminiChatIdFromUrl,
   parseGeminiNotebookIdFromUrl,
   sanitizeUserQueryText,
@@ -16,6 +17,14 @@ test('parseGeminiChatIdFromUrl extracts /app/<id> across formats', () => {
   assert.equal(parseGeminiChatIdFromUrl('https://gemini.google.com/u/0/app/xyz987654321?hl=zh'), 'xyz987654321')
   assert.equal(parseGeminiChatIdFromUrl('https://gemini.google.com/app'), '')
   assert.equal(parseGeminiChatIdFromUrl('https://accounts.google.com/ServiceLogin'), '')
+})
+
+test('pageViewFromUrl classifies chat, agent, and notebook pages', () => {
+  const id = '9c579368-bd80-47a8-8f46-9f03d1c9036d'
+  assert.deepEqual(pageViewFromUrl(`https://gemini.google.com/notebook/${id}`), { mode: 'notebook', sessionId: '', notebookId: id })
+  assert.deepEqual(pageViewFromUrl('https://gemini.google.com/agent'), { mode: 'agent', sessionId: '', notebookId: '' })
+  assert.deepEqual(pageViewFromUrl('https://gemini.google.com/app/abc123def456'), { mode: 'chat', sessionId: 'abc123def456', notebookId: '' })
+  assert.deepEqual(pageViewFromUrl('https://accounts.google.com/ServiceLogin'), { mode: '', sessionId: '', notebookId: '' })
 })
 
 test('parseGeminiNotebookIdFromUrl and buildGeminiNotebookUrl work cleanly', () => {

@@ -52,6 +52,15 @@ export interface GeminiBridge {
     notebookName?: string
     error?: string
   }>
+  peekHistory(opts?: { limit?: number }): Promise<{
+    ok: boolean
+    needsLogin?: boolean
+    mode: GeminiMode | ''
+    sessionId: string
+    notebookId: string
+    messages: GeminiMessageItem[]
+    error?: string
+  }>
   readHistory(opts?: { sessionId?: string; notebookId?: string; mode?: GeminiMode; limit?: number }): Promise<{
     ok: boolean
     needsLogin?: boolean
@@ -68,6 +77,7 @@ export interface GeminiBridge {
     text: string
     model?: string
     timeoutMs?: number
+    onChunk?: (chunk: { text?: string; delta?: string; done?: boolean }) => void
   }): Promise<GeminiSendResult>
   saveMedia(opts: { url: string; kind?: 'image' | 'video' }): Promise<{
     ok: boolean

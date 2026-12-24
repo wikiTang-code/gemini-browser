@@ -22,6 +22,21 @@ export function parseGeminiChatIdFromUrl(url) {
   }
 }
 
+export function pageViewFromUrl(url) {
+  const notebookId = parseGeminiNotebookIdFromUrl(url)
+  if (notebookId) return { mode: 'notebook', sessionId: '', notebookId }
+  const s = String(url || '').trim()
+  if (!s) return { mode: '', sessionId: '', notebookId: '' }
+  try {
+    const u = new URL(s, GEMINI_ORIGIN)
+    if (!/gemini\.google\.com$/i.test(u.hostname)) return { mode: '', sessionId: '', notebookId: '' }
+    if (/\/agent(?:\/|$)/i.test(u.pathname)) return { mode: 'agent', sessionId: '', notebookId: '' }
+    return { mode: 'chat', sessionId: parseGeminiChatIdFromUrl(s), notebookId: '' }
+  } catch {
+    return { mode: '', sessionId: '', notebookId: '' }
+  }
+}
+
 export function parseGeminiNotebookIdFromUrl(url) {
   const s = String(url || '').trim()
   if (!s) return ''

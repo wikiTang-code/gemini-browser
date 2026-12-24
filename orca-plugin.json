@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "gemini-browser",
   "name": "Gemini (Web)",
-  "version": "0.3.0",
+  "version": "0.3.3",
   "description": "零依赖直连网页版 Gemini (gemini.google.com)：对话 / 新功能 Agent / 笔记本管理（新建与归档对话）+ 模型切换 + 媒体预览保存 + 内置 9 工具 MCP（电脑与手机端均可无感调用）。",
   "license": "MIT",
   "engines": {

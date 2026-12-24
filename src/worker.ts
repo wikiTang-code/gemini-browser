@@ -1,12 +1,13 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { OrcaWorkerApi } from 'orca/worker'
 import { createGeminiBridge, type GeminiBridge } from './gemini-bridge.mjs'
 import { CONFIG_DIR } from './paths.mjs'
-import type { GeminiBootstrapResult, GeminiMode, GeminiStatusResult } from './protocol'
+import type { GeminiBootstrapResult, GeminiMode, GeminiStatusResult, GeminiStreamPatch } from './protocol'
 
 const STATUS_BAR_ID = 'gemini-browser-status'
 const PANEL_ID = 'gemini-browser-chat'
@@ -86,21 +87,33 @@ export default function activate(orca: OrcaWorkerApi): void {
     }
   } catch {}
 
+  let lastStatus: GeminiStatusResult | null = null
+
   function updateStatusBar(st: GeminiStatusResult): void {
-    const modelTag = st.currentModel ? ` · ${st.currentModel.split(' ')[0]}` : ''
-    const text = st.connected
-      ? `Gemini${modelTag}${st.sessionsCount ? ` (${st.sessionsCount})` : ''}`
-      : st.needsLogin
+    const merged: GeminiStatusResult = st.connected && lastStatus?.connected
+      ? {
+          ...lastStatus,
+          ...st,
+          accountEmail: st.accountEmail ?? lastStatus.accountEmail,
+          sessionsCount: st.sessionsCount ?? lastStatus.sessionsCount,
+          currentModel: st.currentModel || lastStatus.currentModel,
+        }
+      : st
+    lastStatus = merged
+    const modelTag = merged.currentModel ? ` · ${merged.currentModel.split(' ')[0]}` : ''
+    const text = merged.connected
+      ? `Gemini${modelTag}${merged.sessionsCount ? ` (${merged.sessionsCount})` : ''}`
+      : merged.needsLogin
         ? 'Gemini · 需登录'
         : 'Gemini (Web)'
-    const tooltip = st.connected
-      ? `网页版 Gemini 已就绪${st.accountEmail ? ` (${st.accountEmail})` : ''}${st.currentModel ? ` · 模型: ${st.currentModel}` : ''}`
-      : st.error || '打开网页版 Gemini 面板'
+    const tooltip = merged.connected
+      ? `网页版 Gemini 已就绪${merged.accountEmail ? ` (${merged.accountEmail})` : ''}${merged.currentModel ? ` · 模型: ${merged.currentModel}` : ''}`
+      : merged.error || '打开网页版 Gemini 面板'
     void orca.host
       .call('statusBar.update', {
         id: STATUS_BAR_ID,
         text,
-        tone: st.connected ? 'neutral' : 'warning',
+        tone: merged.connected ? 'neutral' : 'warning',
         tooltip,
       })
       .catch(() => {})
@@ -133,6 +146,10 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   orca.panels.handle('gemini.refresh', async () => {
     return await loadBootstrap(true)
+  })
+
+  orca.panels.handle('gemini.peek', async () => {
+    return await bridge.peekHistory({ limit: 40 })
   })
 
   orca.panels.handle('gemini.listModels', async () => {
@@ -187,19 +204,55 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   orca.panels.handle(
     'gemini.send',
-    async (input?: { mode?: GeminiMode; sessionId?: string; notebookId?: string; newChat?: boolean; text?: string; model?: string }) => {
+    async (input?: { mode?: GeminiMode; sessionId?: string; notebookId?: string; newChat?: boolean; text?: string; model?: string; streamId?: string }) => {
       const text = String(input?.text || '').trim()
       if (!text) return { ok: false, error: '请输入内容' }
       const mode: GeminiMode = input?.mode === 'agent' ? 'agent' : input?.notebookId ? 'notebook' : 'chat'
-      const res = await bridge.sendMessage({
-        mode,
-        sessionId: input?.sessionId ? String(input.sessionId) : '',
-        notebookId: input?.notebookId ? String(input.notebookId) : '',
-        newChat: Boolean(input?.newChat),
-        text,
-        model: input?.model ? String(input.model) : '',
-        timeoutMs: mode === 'agent' ? 180_000 : 120_000,
-      })
+      const streamId = input?.streamId ? String(input.streamId) : ''
+      const sessionId = input?.sessionId ? String(input.sessionId) : ''
+      const notebookId = input?.notebookId ? String(input.notebookId) : ''
+      let pendingStream: GeminiStreamPatch | null = null
+      let streamTimer: ReturnType<typeof setTimeout> | null = null
+      const flushStream = () => {
+        if (streamTimer) {
+          clearTimeout(streamTimer)
+          streamTimer = null
+        }
+        if (!pendingStream) return
+        const payload = pendingStream
+        pendingStream = null
+        orca.panels.post('gemini.sessionsUpdated', { stream: payload })
+      }
+      const onChunk = streamId
+        ? (chunk: { text?: string; delta?: string; done?: boolean }) => {
+            pendingStream = {
+              streamId,
+              mode,
+              sessionId,
+              notebookId,
+              text: chunk.text,
+              delta: chunk.delta,
+              done: Boolean(chunk.done),
+            }
+            if (chunk.done) flushStream()
+            else if (!streamTimer) streamTimer = setTimeout(flushStream, 75)
+          }
+        : undefined
+      let res: Awaited<ReturnType<GeminiBridge['sendMessage']>>
+      try {
+        res = await bridge.sendMessage({
+          mode,
+          sessionId,
+          notebookId,
+          newChat: Boolean(input?.newChat),
+          text,
+          model: input?.model ? String(input.model) : '',
+          timeoutMs: mode === 'agent' ? 180_000 : 120_000,
+          ...(onChunk ? { onChunk } : {}),
+        })
+      } finally {
+        flushStream()
+      }
       if (res.ok) {
         const list = await bridge.listSessions().catch(() => null)
         if (list?.connected) {
@@ -264,9 +317,88 @@ export default function activate(orca: OrcaWorkerApi): void {
     return { ok: true }
   })
 
-  orca.panels.handle('gemini.dispatch', async (input?: { text?: string; agent?: string }) => {
+  const DISPATCH_AGENTS = ['antigravity', 'codex', 'claude', 'grok', 'cursor']
+
+  function cliError(data: any, fallback: string): string {
+    return String(data?.error?.message || data?.error || fallback)
+  }
+
+  orca.panels.handle('gemini.dispatchTargets', async () => {
+    const [agentsRes, listRes, botRes]: any[] = await Promise.all([
+      orca.host.call('agents.list').catch(() => null),
+      runOrcaCli(['agent', 'list', '--json'], 15_000),
+      runOrcaCli(['bot', 'list', '--json'], 15_000),
+    ])
+    const names = new Set(DISPATCH_AGENTS)
+    for (const row of agentsRes?.agents || []) {
+      const name = String(row?.agent || '').trim()
+      if (/^[a-z0-9][a-z0-9._-]{0,40}$/i.test(name)) names.add(name)
+    }
+    const chats = (listRes?.ok ? listRes.data?.result?.agents || [] : [])
+      .filter((row: any) => row?.kind === 'chat' && typeof row.orcaSessionId === 'string' && row.orcaSessionId)
+      .slice(0, 12)
+      .map((row: any) => ({
+        id: String(row.orcaSessionId),
+        agent: String(row.agent || 'agent'),
+        title: String(row.title || row.workspace || '未命名对话').slice(0, 60),
+        state: String(row.state || ''),
+      }))
+    const bots = (botRes?.ok ? botRes.data?.result?.bots || [] : [])
+      .filter((bot: any) => bot?.id && bot?.name)
+      .map((bot: any) => ({
+        id: String(bot.id),
+        name: String(bot.name),
+        agent: String(bot.agent || ''),
+        paused: Boolean(bot.paused),
+        serverOn: bot.server?.on ? String(bot.server.on) : '',
+      }))
+    return {
+      ok: true,
+      agents: [...names],
+      chats,
+      bots,
+      listError: listRes?.ok ? '' : cliError(listRes?.data, ''),
+      botError: botRes?.ok ? '' : cliError(botRes?.data, ''),
+    }
+  })
+
+  async function dispatchBody(raw: string): Promise<{ text: string; file?: string }> {
+    const header = '请基于以下来自网页版 Gemini 的回复继续处理：\n\n'
+    const full = header + raw
+    if (Buffer.byteLength(full) <= 6000) return { text: full }
+    const file = join(tmpdir(), `gemini-dispatch-${Date.now()}.md`)
+    await writeFile(file, full, 'utf8')
+    return { text: `请先读取这个文件，再基于其中网页版 Gemini 的回复继续处理：\n${file}`, file }
+  }
+
+  orca.panels.handle('gemini.dispatch', async (input?: { text?: string; target?: string; agent?: string; sessionId?: string; botId?: string; serverOn?: string }) => {
     const raw = String(input?.text || '').trim()
     if (!raw) return { ok: false, error: '没有可派发的内容' }
+    const target = input?.target === 'agent' || input?.target === 'bot' ? input.target : 'new'
+    const body = await dispatchBody(raw)
+
+    if (target === 'agent') {
+      const sessionId = String(input?.sessionId || '').replace(/^orca_session_id:/, '')
+      if (!/^[0-9a-z-]{8,80}$/i.test(sessionId)) return { ok: false, error: '没有选中要派发的 Agent 对话' }
+      const res = await runOrcaCli(['agent', 'send', '--id', `orca_session_id:${sessionId}`, '--text', body.text, '--json'], 30_000)
+      if (!res.ok) return { ok: false, error: cliError(res.data, '发送到现有 Agent 失败') }
+      return { ok: true, note: body.file ? `已发给现有 Agent，长文在 ${body.file}` : '已发给现有 Agent' }
+    }
+
+    if (target === 'bot') {
+      const botId = String(input?.botId || '').trim()
+      if (!botId) return { ok: false, error: '没有选中 Bot' }
+      const file = body.file || join(tmpdir(), `gemini-dispatch-${Date.now()}.md`)
+      if (!body.file) await writeFile(file, body.text, 'utf8')
+      const args = ['orchestration', 'send']
+      const serverOn = String(input?.serverOn || '').trim()
+      if (serverOn) args.push('--on', serverOn)
+      args.push('--to', `bot:${botId}`, '--subject', '来自网页版 Gemini', '--body-file', file, '--json')
+      const res = await runOrcaCli(args, 30_000)
+      if (!res.ok) return { ok: false, error: cliError(res.data, '发送到 Bot 失败') }
+      return { ok: true, note: '已发给 Bot' }
+    }
+
     const agent = String(input?.agent || 'antigravity').trim() || 'antigravity'
     const ctx: any = await orca.host.call('workspace.readContext').catch(() => null)
     let workspaceId = ctx?.workspaceId ? String(ctx.workspaceId) : ''
@@ -274,21 +406,10 @@ export default function activate(orca: OrcaWorkerApi): void {
       const wsRes: any = await orca.host.call('workspace.list').catch(() => null)
       workspaceId = wsRes?.workspaces?.[0]?.id ? String(wsRes.workspaces[0].id) : ''
     }
-    if (!workspaceId) {
-      return { ok: false, error: '未检测到活跃工作区，请先在 Orca 中打开一个项目。' }
-    }
-    const header = '请基于以下来自网页版 Gemini 的回复继续处理：\n\n'
-    const prompt =
-      header.length + raw.length <= HOST_PROMPT_MAX
-        ? header + raw
-        : header + raw.slice(0, HOST_PROMPT_MAX - header.length - 20) + '\n\n…（内容已截断）'
-
-    const res = await orca.host.call('agent.launch', {
-      workspaceId,
-      agent,
-      prompt,
-    })
-    return { ok: true, res }
+    if (!workspaceId) return { ok: false, error: '未检测到活跃工作区，请先在 Orca 中打开一个项目。' }
+    const prompt = body.text.length <= HOST_PROMPT_MAX ? body.text : body.text.slice(0, HOST_PROMPT_MAX - 20) + '\n\n…（内容已截断）'
+    const res = await orca.host.call('agent.launch', { workspaceId, agent, prompt })
+    return { ok: true, note: `已新开 ${agent}`, res }
   })
 
   orca.commands.register('gemini-browser.openPanel', async () => {

@@ -31,6 +31,17 @@ export interface GeminiMessageItem {
   content: string
   media?: GeminiMediaItem[]
   isStreaming?: boolean
+  streamId?: string
+}
+
+export interface GeminiStreamPatch {
+  streamId: string
+  mode?: GeminiMode
+  sessionId?: string
+  notebookId?: string
+  text?: string
+  delta?: string
+  done?: boolean
 }
 
 export interface GeminiStatusResult {

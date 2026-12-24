@@ -12,6 +12,7 @@ import {
   GEMINI_ORIGIN,
   GEMINI_SCHEDULED_URL,
   NOTEBOOKLM_URL,
+  pageViewFromUrl,
   parseGeminiChatIdFromUrl,
   parseGeminiNotebookIdFromUrl,
 } from './gemini-dom.mjs'
@@ -347,6 +348,40 @@ export function createGeminiBridge(options = {}) {
     })
   }
 
+  async function peekHistory({ limit = 40 } = {}) {
+    return withLock(async () => {
+      if (!(await browser.isReady())) {
+        return { ok: false, needsLogin: true, mode: '', sessionId: '', notebookId: '', messages: [] }
+      }
+      try {
+        await browser.ensurePage()
+        const res = await browser.evaluate(`
+          if (!isLoggedInDom(document)) return { loggedIn: false, href: String(location.href || ''), messages: [] };
+          return {
+            loggedIn: true,
+            href: String(location.href || ''),
+            messages: extractMessagesDom(document),
+          };
+        `)
+        if (!res?.loggedIn) {
+          await browser.setReady(false)
+          return { ok: false, needsLogin: true, mode: '', sessionId: '', notebookId: '', messages: [], error: 'Gemini 登录态已过期。' }
+        }
+        const view = pageViewFromUrl(res.href || '')
+        const msgs = Array.isArray(res.messages) ? res.messages.slice(-Math.max(1, Number(limit) || 40)) : []
+        return {
+          ok: true,
+          mode: view.mode,
+          sessionId: view.sessionId,
+          notebookId: view.notebookId,
+          messages: msgs,
+        }
+      } catch (err) {
+        return { ok: false, needsLogin: false, mode: '', sessionId: '', notebookId: '', messages: [], error: String(err?.message || err) }
+      }
+    })
+  }
+
   async function readHistory({ sessionId = '', notebookId = '', mode = 'chat', limit = 30 } = {}) {
     return withLock(async () => {
       if (!(await browser.isReady())) {
@@ -398,7 +433,7 @@ export function createGeminiBridge(options = {}) {
     })
   }
 
-  async function sendMessage({ mode = 'chat', sessionId = '', notebookId = '', newChat = false, text = '', model = '', timeoutMs = 120_000 } = {}) {
+  async function sendMessage({ mode = 'chat', sessionId = '', notebookId = '', newChat = false, text = '', model = '', timeoutMs = 120_000, onChunk } = {}) {
     const prompt = String(text || '').trim()
     if (!prompt) return { ok: false, error: '消息内容不能为空' }
 
@@ -476,6 +511,15 @@ export function createGeminiBridge(options = {}) {
         let lastText = ''
         let lastMediaLen = 0
         let stableSince = 0
+        let emitted = ''
+        const emitChunk = (currentText, done) => {
+          if (typeof onChunk !== 'function') return
+          const textNow = String(currentText || '')
+          if (!done && (!textNow || textNow === emitted)) return
+          const delta = textNow.startsWith(emitted) ? textNow.slice(emitted.length) : undefined
+          emitted = textNow
+          try { onChunk({ text: textNow, delta, done: Boolean(done) }) } catch {}
+        }
 
         while (Date.now() < deadline) {
           await sleep(450)
@@ -498,11 +542,13 @@ export function createGeminiBridge(options = {}) {
             (snap.asstCount > 0 && ((snap.lastAsstText && snap.lastAsstText !== before.lastAsstText) || snap.lastMediaCount > 0))
 
           if (snap.generating || hasNewTurn) started = true
+          if (hasNewTurn && snap.lastAsstText && snap.lastAsstText !== emitted) emitChunk(snap.lastAsstText, false)
 
           const hasContent = Boolean((snap.lastAsstText && snap.lastAsstText.trim()) || snap.lastMediaCount > 0)
           if (started && hasNewTurn && !snap.generating && hasContent) {
             if (snap.lastAsstText === lastText && snap.lastMediaCount === lastMediaLen) {
               if (Date.now() - stableSince >= 1500) {
+                emitChunk(snap.lastAsstText, true)
                 return {
                   ok: true,
                   mode,
@@ -526,6 +572,7 @@ export function createGeminiBridge(options = {}) {
         }
 
         if (lastText) {
+          emitChunk(lastText, true)
           const href = await browser.evaluate('return String(location.href || "");').catch(() => '')
           return {
             ok: true,
@@ -583,6 +630,7 @@ export function createGeminiBridge(options = {}) {
     listNotebooks,
     createNotebook,
     addChatToNotebook,
+    peekHistory,
     readHistory,
     sendMessage,
     saveMedia,
