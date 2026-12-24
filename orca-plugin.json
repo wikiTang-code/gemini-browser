@@ -1,0 +1,67 @@
+{
+  "manifestVersion": 2,
+  "id": "gemini-browser",
+  "name": "Gemini (Web)",
+  "version": "0.3.0",
+  "description": "零依赖直连网页版 Gemini (gemini.google.com)：对话 / 新功能 Agent / 笔记本管理（新建与归档对话）+ 模型切换 + 媒体预览保存 + 内置 9 工具 MCP（电脑与手机端均可无感调用）。",
+  "license": "MIT",
+  "engines": {
+    "orca": ">=1.4.291"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "gemini-browser-chat",
+        "title": "Gemini (Web)",
+        "icon": "bot",
+        "entry": "src/panel.html",
+        "ui": "html",
+        "whenHidden": "keep"
+      }
+    ],
+    "commands": [
+      {
+        "id": "gemini-browser.openPanel",
+        "title": "打开 Gemini 网页版面板",
+        "when": "global"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "gemini-browser.openPanel",
+        "key": "Mod+Shift+G",
+        "when": "global"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "gemini-browser-status",
+        "text": "Gemini (Web)",
+        "icon": "bot",
+        "tone": "neutral",
+        "tooltip": "打开网页版 Gemini 面板 (Ctrl+Shift+G)",
+        "command": "gemini-browser.openPanel"
+      }
+    ],
+    "mcpServers": [
+      {
+        "name": "gemini-browser",
+        "command": "node",
+        "args": [
+          "-e",
+          "const f=require('fs'),p=require('path'),h=require('os').homedir();const dirs=[process.env.APPDATA?p.join(process.env.APPDATA,'orca','plugins'):'',p.join(h,'Library','Application Support','orca','plugins'),p.join(h,'.config','orca','plugins'),p.join(h,'.orca','plugins')].filter(Boolean);let m=process.env.ORCA_GEMINI_BROWSER_MCP||'';if(!m||!f.existsSync(m)){m='';try{m=JSON.parse(f.readFileSync(p.join(h,'.config','orca-gemini-browser','mcp-entry.json'),'utf8')).path||''}catch{}}if(!m||!f.existsSync(m)){m='';for(const d of dirs){try{for(const n of f.readdirSync(d)){if(n==='gemini-browser'||n.endsWith('.gemini-browser')){const direct=p.join(d,n,'src','mcp-server.mjs');if(f.existsSync(direct)){m=direct;break}const cur=p.join(d,n,'current');if(f.existsSync(cur)){const rev=f.readFileSync(cur,'utf8').trim();const x=p.join(d,n,rev,'src','mcp-server.mjs');if(f.existsSync(x)){m=x;break}}}}}catch{}if(m)break}}if(!m){console.error('gemini-browser MCP server not found');process.exit(1)}import(require('url').pathToFileURL(m).href).then(x=>x.startStdioServer())"
+        ]
+      }
+    ]
+  },
+  "capabilities": [
+    { "kind": "storage:own" },
+    { "kind": "workspace:read" },
+    { "kind": "agent:read" },
+    { "kind": "agent:launch" },
+    { "kind": "notifications:show" }
+  ]
+}

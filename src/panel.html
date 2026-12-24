@@ -1,0 +1,716 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gemini (Web)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: var(--orca-background, #0f1117);
+      --fg: var(--orca-foreground, #e5e7eb);
+      --card: var(--orca-card, #161922);
+      --muted: var(--orca-muted, #1e2330);
+      --muted-fg: var(--orca-muted-foreground, #94a3b8);
+      --border: var(--orca-border, #2a3142);
+      --accent: #3b82f6;
+      --accent-fg: #ffffff;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+    }
+    html[data-theme="light"] {
+      --bg: var(--orca-background, #ffffff);
+      --fg: var(--orca-foreground, #0f172a);
+      --card: var(--orca-card, #ffffff);
+      --muted: var(--orca-muted, #f1f5f9);
+      --muted-fg: var(--orca-muted-foreground, #64748b);
+      --border: var(--orca-border, #e2e8f0);
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .app { display: flex; flex-direction: column; height: 100%; width: 100%; }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .brand { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted-fg); flex-shrink: 0; }
+    .dot.ok { background: var(--ok); }
+    .dot.warn { background: var(--warn); }
+    .title { font-weight: 700; font-size: 13px; white-space: nowrap; }
+    .sub { font-size: 11px; color: var(--muted-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+    button {
+      font: inherit;
+      cursor: pointer;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--muted);
+      color: var(--fg);
+      padding: 3px 8px;
+      font-size: 11.5px;
+      white-space: nowrap;
+    }
+    button:hover { filter: brightness(1.08); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.primary { background: var(--accent); color: var(--accent-fg); border-color: transparent; font-weight: 600; }
+    .mode-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 10px 4px;
+      background: var(--card);
+      flex-shrink: 0;
+    }
+    .mode-tab {
+      flex: 1;
+      text-align: center;
+      padding: 4px 6px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted-fg);
+    }
+    .mode-tab.active {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border-color: transparent;
+    }
+    .quickbar {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px 6px;
+      border-bottom: 1px solid var(--border);
+      background: var(--card);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .quickbar button { font-size: 11px; padding: 2px 6px; }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    select, input[type="text"] {
+      flex: 1;
+      min-width: 110px;
+      background: var(--muted);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 3px 6px;
+      font-size: 11.5px;
+    }
+    #modelSelect { flex: 0 0 auto; max-width: 135px; }
+    .inline-row {
+      display: none;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--border);
+      background: var(--card);
+      flex-shrink: 0;
+    }
+    .inline-row.show { display: flex; }
+    .banner {
+      padding: 8px 11px;
+      margin: 8px 10px 0;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--muted);
+      font-size: 12px;
+      display: none;
+    }
+    .banner.show { display: block; }
+    .banner-actions { margin-top: 7px; display: flex; gap: 6px; flex-wrap: wrap; }
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .empty {
+      margin: auto;
+      text-align: center;
+      color: var(--muted-fg);
+      max-width: 340px;
+      padding: 18px 10px;
+    }
+    .empty h3 { color: var(--fg); font-size: 14px; margin-bottom: 6px; }
+    .msg { display: flex; flex-direction: column; max-width: 92%; }
+    .msg.user { align-self: flex-end; }
+    .msg.assistant { align-self: flex-start; max-width: 100%; }
+    .bubble {
+      padding: 8px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .msg.user .bubble { background: var(--accent); color: var(--accent-fg); border-color: transparent; }
+    .bubble pre {
+      margin: 6px 0;
+      padding: 8px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.28);
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12px;
+    }
+    .bubble code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
+    .media-list { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+    .media-card { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--muted); padding: 6px; }
+    .media-card img, .media-card video { max-width: 100%; max-height: 260px; border-radius: 6px; display: block; }
+    .media-meta { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; font-size: 11px; color: var(--muted-fg); gap: 6px; }
+    .msg-foot { display: flex; gap: 6px; margin-top: 4px; font-size: 11px; color: var(--muted-fg); }
+    .msg-foot button { padding: 2px 7px; font-size: 11px; }
+    .composer {
+      border-top: 1px solid var(--border);
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    textarea {
+      width: 100%;
+      min-height: 52px;
+      max-height: 150px;
+      resize: vertical;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--muted);
+      color: var(--fg);
+      padding: 7px 9px;
+      font: inherit;
+      outline: none;
+    }
+    textarea:focus { border-color: var(--accent); }
+    .composer-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .hint { font-size: 11px; color: var(--muted-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span id="dot" class="dot"></span>
+        <span class="title">Gemini</span>
+        <span id="accountText" class="sub">待检测</span>
+      </div>
+      <div class="actions">
+        <button id="loginBtn" type="button" title="登录 Google 账号">🔐 登录</button>
+        <button id="refreshBtn" type="button" title="刷新对话/笔记本/模型">刷新</button>
+      </div>
+    </header>
+
+    <div class="mode-tabs">
+      <button id="tabChat" class="mode-tab active" type="button">💬 对话</button>
+      <button id="tabAgent" class="mode-tab" type="button">🤖 Agent</button>
+      <button id="tabNotebook" class="mode-tab" type="button">📓 笔记本</button>
+    </div>
+
+    <div class="quickbar">
+      <button id="openFullBtn" type="button" title="打开完整网页（Veo 视频、Canvas、Gems）">🌐 网页</button>
+      <button id="openScheduledBtn" type="button" title="已安排任务 (/scheduled)">📅 已安排</button>
+      <button id="openCustomBtn" type="button" title="自定义 (/customize)">🧩 自定义</button>
+      <select id="modelSelect" title="切换网页版 Gemini 模型/模式">
+        <option value="自动">自动</option>
+      </select>
+    </div>
+
+    <div id="chatToolbar" class="toolbar">
+      <select id="sessionSelect" title="选择历史对话">
+        <option value="">新对话（/app）</option>
+      </select>
+      <button id="newChatBtn" type="button">+ 新对话</button>
+      <button id="archiveBtn" type="button" title="将当前对话加入某个笔记本">📥 入本</button>
+    </div>
+
+    <div id="notebookToolbar" class="toolbar" style="display:none">
+      <select id="notebookSelect" title="选择要使用的笔记本">
+        <option value="">选择笔记本…</option>
+      </select>
+      <button id="newNbToggleBtn" type="button">+ 新建笔记本</button>
+    </div>
+
+    <div id="newNbRow" class="inline-row">
+      <input id="newNbInput" type="text" placeholder="输入新笔记本名称…" />
+      <button id="newNbConfirmBtn" class="primary" type="button">创建</button>
+      <button id="newNbCancelBtn" type="button">取消</button>
+    </div>
+
+    <div id="archiveRow" class="inline-row">
+      <select id="archiveNbSelect" title="选择目标笔记本"></select>
+      <button id="archiveConfirmBtn" class="primary" type="button">归档进去</button>
+      <button id="archiveCancelBtn" type="button">取消</button>
+    </div>
+
+    <div id="banner" class="banner"></div>
+
+    <main id="messages" class="messages">
+      <div class="empty">
+        <h3>网页版 Gemini v0.3</h3>
+        <p>支持 💬 对话 / 🤖 Agent / 📓 笔记本三模式、新建笔记本、把对话加入笔记本、模型切换与 9 工具 MCP（电脑与手机端均可无感调用）。</p>
+      </div>
+    </main>
+
+    <footer class="composer">
+      <textarea id="input" placeholder="问网页版 Gemini… (Ctrl+Enter 发送)"></textarea>
+      <div class="composer-row">
+        <span id="statusHint" class="hint">就绪</span>
+        <button id="sendBtn" class="primary" type="button">发送</button>
+      </div>
+    </footer>
+  </div>
+
+  <script type="module">
+    const orcaApi = window.orca;
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    if (orcaApi?.env?.theme?.colorScheme) {
+      document.documentElement.dataset.theme = orcaApi.env.theme.colorScheme === 'light' ? 'light' : 'dark';
+    }
+    orcaApi?.on?.('theme', (t) => {
+      document.documentElement.dataset.theme = t?.colorScheme === 'light' ? 'light' : 'dark';
+    });
+
+    const state = {
+      mode: 'chat', // 'chat' | 'agent' | 'notebook'
+      connected: false,
+      needsLogin: true,
+      accountEmail: '',
+      currentModel: '',
+      models: [],
+      sessions: [],
+      notebooks: [],
+      activeSessionId: '',
+      activeNotebookId: '',
+      messages: [],
+      sending: false,
+      bannerText: '',
+    };
+
+    function formatBody(raw) {
+      const text = String(raw || '');
+      const parts = text.split(/```([a-z0-9_+-]*)\n?([\s\S]*?)```/gi);
+      let html = '';
+      for (let i = 0; i < parts.length; i += 3) {
+        html += esc(parts[i]);
+        if (i + 2 < parts.length) {
+          html += '<pre><code>' + esc(parts[i + 2].replace(/^\n+|\n+$/g, '')) + '</code></pre>';
+        }
+      }
+      return html;
+    }
+
+    function renderMedia(media) {
+      if (!Array.isArray(media) || !media.length) return '';
+      return '<div class="media-list">' + media.map((item) => {
+        const isVideo = item.kind === 'video';
+        const preview = isVideo
+          ? '<video controls preload="metadata" src="' + esc(item.src) + '"></video>'
+          : '<img src="' + esc(item.src) + '" alt="' + esc(item.alt || '生成的图片') + '" loading="lazy" />';
+        return '<div class="media-card">' + preview +
+          '<div class="media-meta"><span>' + esc(item.alt || (isVideo ? '视频' : '图片')) + '</span>' +
+          '<button type="button" data-save-url="' + esc(item.src) + '" data-save-kind="' + esc(item.kind) + '">保存到 Downloads</button>' +
+          '</div></div>';
+      }).join('') + '</div>';
+    }
+
+    function render() {
+      $('dot').className = 'dot ' + (state.connected ? 'ok' : 'warn');
+      $('accountText').textContent = state.connected
+        ? (state.accountEmail || '后台静默已连')
+        : (state.needsLogin ? '未登录' : '未连接');
+
+      $('tabChat').className = 'mode-tab' + (state.mode === 'chat' ? ' active' : '');
+      $('tabAgent').className = 'mode-tab' + (state.mode === 'agent' ? ' active' : '');
+      $('tabNotebook').className = 'mode-tab' + (state.mode === 'notebook' ? ' active' : '');
+
+      $('chatToolbar').style.display = state.mode === 'chat' ? 'flex' : 'none';
+      $('notebookToolbar').style.display = state.mode === 'notebook' ? 'flex' : 'none';
+      $('modelSelect').style.display = state.mode === 'agent' ? 'none' : 'inline-block';
+
+      $('input').placeholder = state.mode === 'agent'
+        ? '给 Gemini 云端 Agent 下达多步任务… (Ctrl+Enter 发送)'
+        : state.mode === 'notebook'
+          ? '在当前笔记本里提问… (Ctrl+Enter 发送)'
+          : '问网页版 Gemini… (Ctrl+Enter 发送)';
+
+      const msel = $('modelSelect');
+      if (state.models.length > 0) {
+        msel.innerHTML = state.models.map((m) => {
+          const val = m.label.split(' ')[0] || m.label;
+          const selected = m.active || (state.currentModel && m.label.includes(state.currentModel.split(' ')[0]));
+          return '<option value="' + esc(val) + '"' + (selected ? ' selected' : '') + '>' + esc(m.label) + '</option>';
+        }).join('');
+      } else {
+        const defaults = [
+          { val: '自动', label: '自动' },
+          { val: '氦', label: '氦 (日常)' },
+          { val: 'Neon', label: 'Neon (分析)' },
+          { val: 'Carbon', label: 'Carbon (代码)' },
+        ];
+        const curModel = state.currentModel || '自动';
+        msel.innerHTML = defaults.map((m) =>
+          '<option value="' + esc(m.val) + '"' + (curModel.includes(m.val) ? ' selected' : '') + '>' + esc(m.label) + '</option>'
+        ).join('');
+      }
+
+      const sel = $('sessionSelect');
+      const cur = state.activeSessionId || '';
+      sel.innerHTML = '<option value="">新对话（/app）</option>' +
+        state.sessions.map((s) =>
+          '<option value="' + esc(s.sessionId) + '"' + (s.sessionId === cur ? ' selected' : '') + '>' +
+          esc(s.title) + '</option>'
+        ).join('');
+
+      const nbOpts = state.notebooks.length
+        ? state.notebooks.map((n) => '<option value="' + esc(n.notebookId) + '"' + (n.notebookId === state.activeNotebookId ? ' selected' : '') + '>' + esc(n.title) + '</option>').join('')
+        : '<option value="">暂无笔记本</option>';
+      $('notebookSelect').innerHTML = nbOpts;
+      $('archiveNbSelect').innerHTML = state.notebooks.length
+        ? state.notebooks.map((n) => '<option value="' + esc(n.title) + '">' + esc(n.title) + '</option>').join('')
+        : '<option value="">请先新建笔记本</option>';
+
+      $('archiveBtn').style.display = state.activeSessionId ? 'inline-block' : 'none';
+
+      const banner = $('banner');
+      if (state.bannerText) {
+        banner.innerHTML = '<div>' + esc(state.bannerText) + '</div>' +
+          (state.needsLogin
+            ? '<div class="banner-actions"><button id="bannerLoginBtn" class="primary" type="button">🔐 桌面弹窗登录 Gemini</button></div>'
+            : '');
+        banner.classList.add('show');
+        $('bannerLoginBtn')?.addEventListener('click', openLogin);
+      } else {
+        banner.classList.remove('show');
+        banner.innerHTML = '';
+      }
+
+      const box = $('messages');
+      if (!state.messages.length && !state.sending) {
+        const desc = state.mode === 'agent'
+          ? 'Gemini 云端 Agent 模式（/agent）。直接派发多步研究/整理任务，或在手机端让 Orca 调 gemini_agent_ask。'
+          : state.mode === 'notebook'
+            ? '选择一个现有笔记本或点「+ 新建笔记本」，直接在该笔记本内提问。'
+            : '已连接后台静默引擎。可切换模型/笔记本/Agent，手机端通过 9 工具 MCP 全功能无感调用。';
+        box.innerHTML = '<div class="empty"><h3>网页版 Gemini v0.3</h3><p>' +
+          (state.connected ? desc : '首次请在电脑端点击上方「🔐 登录」完成一次 Google 登录。') +
+          '</p></div>';
+      } else {
+        const rows = state.messages.map((m, idx) => {
+          const isAsst = m.role === 'assistant';
+          const foot = isAsst
+            ? '<div class="msg-foot">' +
+              '<button type="button" data-copy="' + idx + '">复制</button>' +
+              '<button type="button" data-dispatch="' + idx + '">派发给 Orca</button>' +
+              '</div>'
+            : '';
+          return '<div class="msg ' + (isAsst ? 'assistant' : 'user') + '">' +
+            '<div class="bubble">' + formatBody(m.content) + renderMedia(m.media) + '</div>' + foot + '</div>';
+        });
+        if (state.sending) {
+          rows.push('<div class="msg assistant"><div class="bubble">' + (state.mode === 'agent' ? 'Gemini Agent 正在云端执行任务…' : 'Gemini 正在后台静默生成回复…') + '</div></div>');
+        }
+        box.innerHTML = rows.join('');
+        box.scrollTop = box.scrollHeight;
+
+        box.querySelectorAll('[data-copy]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const m = state.messages[Number(btn.dataset.copy)];
+            if (m?.content && navigator.clipboard) {
+              void navigator.clipboard.writeText(m.content);
+              $('statusHint').textContent = '已复制到剪贴板';
+            }
+          });
+        });
+        box.querySelectorAll('[data-dispatch]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const m = state.messages[Number(btn.dataset.dispatch)];
+            if (!m?.content) return;
+            $('statusHint').textContent = '正在派发给 Orca…';
+            const res = await orcaApi.plugin.request('gemini.dispatch', { text: m.content });
+            $('statusHint').textContent = res?.ok ? '已派发到当前工作区' : (res?.error || '派发失败');
+          });
+        });
+        box.querySelectorAll('[data-save-url]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            $('statusHint').textContent = '正在保存媒体…';
+            const res = await orcaApi.plugin.request('gemini.saveMedia', {
+              url: btn.dataset.saveUrl,
+              kind: btn.dataset.saveKind,
+            });
+            $('statusHint').textContent = res?.ok ? ('已保存：' + res.savedPath) : (res?.error || '保存失败');
+          });
+        });
+      }
+
+      $('sendBtn').disabled = state.sending;
+    }
+
+    async function bootstrap(forceProbe = false) {
+      $('statusHint').textContent = '同步中…';
+      try {
+        const res = await orcaApi.plugin.request('gemini.bootstrap', { forceProbe });
+        state.connected = Boolean(res?.status?.connected);
+        state.needsLogin = Boolean(res?.status?.needsLogin);
+        state.accountEmail = res?.status?.accountEmail || '';
+        state.currentModel = res?.currentModel || res?.status?.currentModel || '';
+        state.models = Array.isArray(res?.models) ? res.models : [];
+        state.sessions = Array.isArray(res?.sessions) ? res.sessions : [];
+        state.notebooks = Array.isArray(res?.notebooks) ? res.notebooks : [];
+        if (!state.activeNotebookId && state.notebooks.length) {
+          state.activeNotebookId = state.notebooks[0].notebookId;
+        }
+        state.activeSessionId = res?.activeSessionId || '';
+        state.messages = Array.isArray(res?.messages) ? res.messages : [];
+        state.bannerText = res?.status?.error || '';
+        $('statusHint').textContent = state.connected ? '静默就绪 · 9 工具 MCP' : '等待首次登录';
+      } catch (err) {
+        state.bannerText = String(err?.message || err);
+        $('statusHint').textContent = '加载失败';
+      }
+      render();
+    }
+
+    async function switchMode(newMode) {
+      state.mode = newMode;
+      state.bannerText = '';
+      $('newNbRow').classList.remove('show');
+      $('archiveRow').classList.remove('show');
+      if (newMode === 'agent') {
+        state.messages = [];
+        render();
+        if (state.connected) {
+          $('statusHint').textContent = '切到 Agent 模式…';
+          const res = await orcaApi.plugin.request('gemini.selectSession', { mode: 'agent' });
+          state.messages = Array.isArray(res?.messages) ? res.messages : [];
+          $('statusHint').textContent = 'Agent 模式已就绪';
+          render();
+        }
+      } else if (newMode === 'notebook') {
+        if (!state.activeNotebookId && state.notebooks.length) {
+          state.activeNotebookId = state.notebooks[0].notebookId;
+        }
+        state.messages = [];
+        render();
+        if (state.connected && state.activeNotebookId) {
+          $('statusHint').textContent = '加载笔记本…';
+          const res = await orcaApi.plugin.request('gemini.selectSession', { mode: 'notebook', notebookId: state.activeNotebookId });
+          state.messages = Array.isArray(res?.messages) ? res.messages : [];
+          $('statusHint').textContent = '已切换至笔记本';
+          render();
+        }
+      } else {
+        render();
+        if (state.connected && state.activeSessionId) {
+          const res = await orcaApi.plugin.request('gemini.selectSession', { mode: 'chat', sessionId: state.activeSessionId });
+          state.messages = Array.isArray(res?.messages) ? res.messages : [];
+          render();
+        }
+      }
+    }
+
+    async function openLogin() {
+      $('statusHint').textContent = '正在桌面打开 Chrome 登录窗口…';
+      const res = await orcaApi.plugin.request('gemini.openLogin');
+      state.bannerText = res?.message || res?.error || '已打开登录窗口';
+      render();
+    }
+
+    async function openExternal(target) {
+      const res = await orcaApi.plugin.request('gemini.openExternal', { target });
+      state.bannerText = res?.message || res?.error || '';
+      $('statusHint').textContent = res?.ok ? '已在 Chrome 打开（复用登录态）' : (res?.error || '打开失败');
+      render();
+    }
+
+    async function sendPrompt() {
+      const text = $('input').value.trim();
+      if (!text || state.sending) return;
+      state.sending = true;
+      state.bannerText = '';
+      state.messages = [...state.messages, { id: 'local-u', role: 'user', content: text }];
+      $('input').value = '';
+      $('statusHint').textContent = state.mode === 'agent' ? 'Agent 执行中…' : '后台静默调用中…';
+      render();
+      try {
+        const res = await orcaApi.plugin.request('gemini.send', {
+          mode: state.mode,
+          sessionId: state.mode === 'chat' ? state.activeSessionId : '',
+          notebookId: state.mode === 'notebook' ? state.activeNotebookId : '',
+          newChat: state.mode === 'chat' && !state.activeSessionId,
+          text,
+          model: $('modelSelect').value || '',
+        });
+        if (!res?.ok) {
+          state.needsLogin = Boolean(res?.needsLogin);
+          state.bannerText = res?.error || '发送失败';
+          $('statusHint').textContent = '发送失败';
+        } else {
+          if (state.mode === 'chat') state.activeSessionId = res.sessionId || state.activeSessionId;
+          if (state.mode === 'notebook' && res.notebookId) state.activeNotebookId = res.notebookId;
+          if (res.model) state.currentModel = res.model;
+          if (Array.isArray(res.messages) && res.messages.length) {
+            state.messages = res.messages;
+          } else {
+            state.messages = [...state.messages, { id: 'local-a', role: 'assistant', content: res.reply || '' }];
+          }
+          $('statusHint').textContent = res.partial ? '已返回部分回复（超时）' : '回复完成';
+        }
+      } catch (err) {
+        state.bannerText = String(err?.message || err);
+        $('statusHint').textContent = '发送异常';
+      } finally {
+        state.sending = false;
+        render();
+      }
+    }
+
+    $('tabChat').addEventListener('click', () => switchMode('chat'));
+    $('tabAgent').addEventListener('click', () => switchMode('agent'));
+    $('tabNotebook').addEventListener('click', () => switchMode('notebook'));
+    $('loginBtn').addEventListener('click', openLogin);
+    $('refreshBtn').addEventListener('click', () => bootstrap(true));
+    $('openFullBtn').addEventListener('click', () => {
+      const target = state.mode === 'agent'
+        ? 'agent'
+        : state.mode === 'notebook' && state.activeNotebookId
+          ? ('notebook:' + state.activeNotebookId)
+          : 'gemini';
+      void openExternal(target);
+    });
+    $('openScheduledBtn').addEventListener('click', () => openExternal('scheduled'));
+    $('openCustomBtn').addEventListener('click', () => openExternal('customize'));
+
+    $('modelSelect').addEventListener('change', async (ev) => {
+      const val = ev.target.value;
+      if (!val || !state.connected) return;
+      $('statusHint').textContent = '正在切换模型…';
+      const res = await orcaApi.plugin.request('gemini.selectModel', { model: val });
+      if (res?.ok) {
+        state.currentModel = res.model || val;
+        $('statusHint').textContent = '已切换模型：' + state.currentModel;
+      } else {
+        $('statusHint').textContent = res?.error || '切换模型失败';
+      }
+    });
+
+    $('newChatBtn').addEventListener('click', () => {
+      state.activeSessionId = '';
+      state.messages = [];
+      render();
+    });
+
+    $('sessionSelect').addEventListener('change', async (ev) => {
+      const sid = ev.target.value;
+      state.activeSessionId = sid;
+      if (!sid) {
+        state.messages = [];
+        render();
+        return;
+      }
+      $('statusHint').textContent = '读取历史对话…';
+      const res = await orcaApi.plugin.request('gemini.selectSession', { mode: 'chat', sessionId: sid });
+      state.messages = Array.isArray(res?.messages) ? res.messages : [];
+      $('statusHint').textContent = res?.ok ? '已切换对话' : (res?.error || '读取失败');
+      render();
+    });
+
+    $('notebookSelect').addEventListener('change', async (ev) => {
+      const nb = ev.target.value;
+      state.activeNotebookId = nb;
+      if (!nb) return;
+      $('statusHint').textContent = '加载笔记本…';
+      const res = await orcaApi.plugin.request('gemini.selectSession', { mode: 'notebook', notebookId: nb });
+      state.messages = Array.isArray(res?.messages) ? res.messages : [];
+      $('statusHint').textContent = res?.ok ? '已切换笔记本' : (res?.error || '加载失败');
+      render();
+    });
+
+    $('newNbToggleBtn').addEventListener('click', () => {
+      $('newNbRow').classList.toggle('show');
+      $('newNbInput').focus();
+    });
+    $('newNbCancelBtn').addEventListener('click', () => $('newNbRow').classList.remove('show'));
+    $('newNbConfirmBtn').addEventListener('click', async () => {
+      const name = $('newNbInput').value.trim();
+      if (!name) return;
+      $('statusHint').textContent = '正在创建笔记本…';
+      const res = await orcaApi.plugin.request('gemini.createNotebook', { name });
+      if (res?.ok) {
+        $('newNbInput').value = '';
+        $('newNbRow').classList.remove('show');
+        if (Array.isArray(res.notebooks)) state.notebooks = res.notebooks;
+        if (res.notebookId) state.activeNotebookId = res.notebookId;
+        state.messages = [];
+        $('statusHint').textContent = '已创建笔记本：' + name;
+        render();
+      } else {
+        $('statusHint').textContent = res?.error || '创建失败';
+      }
+    });
+
+    $('archiveBtn').addEventListener('click', () => {
+      $('archiveRow').classList.toggle('show');
+    });
+    $('archiveCancelBtn').addEventListener('click', () => $('archiveRow').classList.remove('show'));
+    $('archiveConfirmBtn').addEventListener('click', async () => {
+      const nbName = $('archiveNbSelect').value;
+      if (!nbName || !state.activeSessionId) return;
+      const curChat = state.sessions.find((s) => s.sessionId === state.activeSessionId);
+      $('statusHint').textContent = '正在归档到笔记本…';
+      const res = await orcaApi.plugin.request('gemini.addChatToNotebook', {
+        sessionId: state.activeSessionId,
+        chatTitle: curChat?.title || '',
+        notebookName: nbName,
+      });
+      $('archiveRow').classList.remove('show');
+      $('statusHint').textContent = res?.ok ? ('已加入笔记本：' + nbName) : (res?.error || '归档失败');
+    });
+
+    $('sendBtn').addEventListener('click', sendPrompt);
+    $('input').addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) {
+        ev.preventDefault();
+        void sendPrompt();
+      }
+    });
+
+    orcaApi?.plugin?.on?.('gemini.loggedIn', () => void bootstrap(true));
+    orcaApi?.plugin?.on?.('gemini.sessionsUpdated', (payload) => {
+      if (Array.isArray(payload?.sessions)) state.sessions = payload.sessions;
+      if (payload?.activeSessionId) state.activeSessionId = payload.activeSessionId;
+      render();
+    });
+
+    void bootstrap(false);
+  </script>
+</body>
+</html>
